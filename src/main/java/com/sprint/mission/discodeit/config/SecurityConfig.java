@@ -20,6 +20,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -47,7 +48,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, SessionRegistry sessionRegistry)
+    public SecurityFilterChain filterChain(HttpSecurity http, SessionRegistry sessionRegistry,
+        UserDetailsService userDetailsService)
         throws Exception {
         http
             .csrf(csrf -> csrf
@@ -91,6 +93,12 @@ public class SecurityConfig {
                         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                     })
                 )
+            )
+            .rememberMe(rememberMe -> rememberMe
+                .key("discodeit-remember-me-key")
+                .tokenValiditySeconds(60 * 60 * 24 * 7)
+                .rememberMeParameter("remember-me")
+                .userDetailsService(userDetailsService)
             );
         return http.build();
     }
@@ -109,12 +117,12 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SessionRegistry sessionRegistry(){
+    public SessionRegistry sessionRegistry() {
         return new SessionRegistryImpl();
     }
 
     @Bean
-    public HttpSessionEventPublisher httpSessionEventPublisher(){
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
         return new HttpSessionEventPublisher();
     }
 }
