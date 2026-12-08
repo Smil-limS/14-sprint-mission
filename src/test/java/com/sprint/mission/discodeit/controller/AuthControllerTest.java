@@ -36,7 +36,7 @@ class AuthControllerTest {
 
     @MockitoBean
     private Http403ForbiddenAccessDeniedHandler accessDeniedHandler;
-    
+
     @Test
     @WithMockUser
     @DisplayName("CSRF 토큰 발급 성공 테스트")
@@ -45,4 +45,4 @@ class AuthControllerTest {
             .andExpect(status().isNonAuthoritativeInformation())
             .andExpect(cookie().exists("XSRF-TOKEN"));
     }
-} 
+}
