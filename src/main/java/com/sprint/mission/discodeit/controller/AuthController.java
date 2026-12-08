@@ -5,6 +5,7 @@ import com.sprint.mission.discodeit.dto.data.UserDto;
 import com.sprint.mission.discodeit.dto.request.RoleUpdateRequest;
 import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
 import com.sprint.mission.discodeit.service.AuthService;
+import com.sprint.mission.discodeit.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController implements AuthApi {
 
     private final AuthService authService;
+    private final UserService userService;
 
     @Override
     @GetMapping(path = "csrf-token")
@@ -47,9 +49,10 @@ public class AuthController implements AuthApi {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
+        UserDto userDto = userService.find(userDetails.getUserDto().id());
         return ResponseEntity
             .status(HttpStatus.OK)
-            .body(userDetails.getUserDto());
+            .body(userDto);
     }
 
     @Override
