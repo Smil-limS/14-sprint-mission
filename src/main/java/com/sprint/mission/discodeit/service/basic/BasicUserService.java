@@ -17,139 +17,142 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RequiredArgsConstructor
 @Service
 public class BasicUserService implements UserService {
 
-  private final UserRepository userRepository;
-  private final UserMapper userMapper;
-  private final BinaryContentRepository binaryContentRepository;
-  private final BinaryContentStorage binaryContentStorage;
-  private final PasswordEncoder passwordEncoder;
+    private final UserRepository userRepository;
+    private final UserMapper userMapper;
+    private final BinaryContentRepository binaryContentRepository;
+    private final BinaryContentStorage binaryContentStorage;
+    private final PasswordEncoder passwordEncoder;
 
-  @Transactional
-  @Override
-  public UserDto create(UserCreateRequest userCreateRequest,
-      Optional<BinaryContentCreateRequest> optionalProfileCreateRequest) {
-    log.debug("사용자 생성 시작: {}", userCreateRequest);
+    @Transactional
+    @Override
+    public UserDto create(UserCreateRequest userCreateRequest,
+        Optional<BinaryContentCreateRequest> optionalProfileCreateRequest) {
+        log.debug("사용자 생성 시작: {}", userCreateRequest);
 
-    String username = userCreateRequest.username();
-    String email = userCreateRequest.email();
+        String username = userCreateRequest.username();
+        String email = userCreateRequest.email();
 
-    if (userRepository.existsByEmail(email)) {
-      throw UserAlreadyExistsException.withEmail(email);
-    }
-    if (userRepository.existsByUsername(username)) {
-      throw UserAlreadyExistsException.withUsername(username);
-    }
+        if (userRepository.existsByEmail(email)) {
+            throw UserAlreadyExistsException.withEmail(email);
+        }
+        if (userRepository.existsByUsername(username)) {
+            throw UserAlreadyExistsException.withUsername(username);
+        }
 
-    BinaryContent nullableProfile = optionalProfileCreateRequest
-        .map(profileRequest -> {
-          String fileName = profileRequest.fileName();
-          String contentType = profileRequest.contentType();
-          byte[] bytes = profileRequest.bytes();
-          BinaryContent binaryContent = new BinaryContent(fileName, (long) bytes.length,
-              contentType);
-          binaryContentRepository.save(binaryContent);
-          binaryContentStorage.put(binaryContent.getId(), bytes);
-          return binaryContent;
-        })
-        .orElse(null);
+        BinaryContent nullableProfile = optionalProfileCreateRequest
+            .map(profileRequest -> {
+                String fileName = profileRequest.fileName();
+                String contentType = profileRequest.contentType();
+                byte[] bytes = profileRequest.bytes();
+                BinaryContent binaryContent = new BinaryContent(fileName, (long) bytes.length,
+                    contentType);
+                binaryContentRepository.save(binaryContent);
+                binaryContentStorage.put(binaryContent.getId(), bytes);
+                return binaryContent;
+            })
+            .orElse(null);
 
-    String encodedPassword = passwordEncoder.encode(userCreateRequest.password());
+        String encodedPassword = passwordEncoder.encode(userCreateRequest.password());
 
-    User user = new User(username, email, encodedPassword, nullableProfile);
+        User user = new User(username, email, encodedPassword, nullableProfile);
 
-    userRepository.save(user);
-    log.info("사용자 생성 완료: id={}, username={}", user.getId(), username);
-    return userMapper.toDto(user);
-  }
-
-  @Transactional(readOnly = true)
-  @Override
-  public UserDto find(UUID userId) {
-    log.debug("사용자 조회 시작: id={}", userId);
-    UserDto userDto = userRepository.findById(userId)
-        .map(userMapper::toDto)
-        .orElseThrow(() -> UserNotFoundException.withId(userId));
-    log.info("사용자 조회 완료: id={}", userId);
-    return userDto;
-  }
-
-  @Transactional(readOnly = true)
-  @Override
-  public List<UserDto> findAll() {
-    log.debug("모든 사용자 조회 시작");
-    List<UserDto> userDtos = userRepository.findAllWithProfile()
-        .stream()
-        .map(userMapper::toDto)
-        .toList();
-    log.info("모든 사용자 조회 완료: 총 {}명", userDtos.size());
-    return userDtos;
-  }
-
-  @Transactional
-  @Override
-  public UserDto update(UUID userId, UserUpdateRequest userUpdateRequest,
-      Optional<BinaryContentCreateRequest> optionalProfileCreateRequest) {
-    log.debug("사용자 수정 시작: id={}, request={}", userId, userUpdateRequest);
-
-    User user = userRepository.findById(userId)
-        .orElseThrow(() -> {
-          UserNotFoundException exception = UserNotFoundException.withId(userId);
-          return exception;
-        });
-
-    String newUsername = userUpdateRequest.newUsername();
-    String newEmail = userUpdateRequest.newEmail();
-
-    if (userRepository.existsByEmail(newEmail)) {
-      throw UserAlreadyExistsException.withEmail(newEmail);
+        userRepository.save(user);
+        log.info("사용자 생성 완료: id={}, username={}", user.getId(), username);
+        return userMapper.toDto(user);
     }
 
-    if (userRepository.existsByUsername(newUsername)) {
-      throw UserAlreadyExistsException.withUsername(newUsername);
+    @Transactional(readOnly = true)
+    @Override
+    public UserDto find(UUID userId) {
+        log.debug("사용자 조회 시작: id={}", userId);
+        UserDto userDto = userRepository.findById(userId)
+            .map(userMapper::toDto)
+            .orElseThrow(() -> UserNotFoundException.withId(userId));
+        log.info("사용자 조회 완료: id={}", userId);
+        return userDto;
     }
 
-    BinaryContent nullableProfile = optionalProfileCreateRequest
-        .map(profileRequest -> {
-
-          String fileName = profileRequest.fileName();
-          String contentType = profileRequest.contentType();
-          byte[] bytes = profileRequest.bytes();
-          BinaryContent binaryContent = new BinaryContent(fileName, (long) bytes.length,
-              contentType);
-          binaryContentRepository.save(binaryContent);
-          binaryContentStorage.put(binaryContent.getId(), bytes);
-          return binaryContent;
-        })
-        .orElse(null);
-
-    String newPassword = Optional.ofNullable(userUpdateRequest.newPassword())
-        .map(passwordEncoder::encode)
-        .orElse(null);
-    user.update(newUsername, newEmail, newPassword, nullableProfile);
-
-    log.info("사용자 수정 완료: id={}", userId);
-    return userMapper.toDto(user);
-  }
-
-  @Transactional
-  @Override
-  public void delete(UUID userId) {
-    log.debug("사용자 삭제 시작: id={}", userId);
-
-    if (!userRepository.existsById(userId)) {
-      throw UserNotFoundException.withId(userId);
+    @Transactional(readOnly = true)
+    @Override
+    public List<UserDto> findAll() {
+        log.debug("모든 사용자 조회 시작");
+        List<UserDto> userDtos = userRepository.findAllWithProfile()
+            .stream()
+            .map(userMapper::toDto)
+            .toList();
+        log.info("모든 사용자 조회 완료: 총 {}명", userDtos.size());
+        return userDtos;
     }
 
-    userRepository.deleteById(userId);
-    log.info("사용자 삭제 완료: id={}", userId);
-  }
+    @PreAuthorize("principal.userDto.id == #userId")
+    @Transactional
+    @Override
+    public UserDto update(UUID userId, UserUpdateRequest userUpdateRequest,
+        Optional<BinaryContentCreateRequest> optionalProfileCreateRequest) {
+        log.debug("사용자 수정 시작: id={}, request={}", userId, userUpdateRequest);
+
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> {
+                UserNotFoundException exception = UserNotFoundException.withId(userId);
+                return exception;
+            });
+
+        String newUsername = userUpdateRequest.newUsername();
+        String newEmail = userUpdateRequest.newEmail();
+
+        if (userRepository.existsByEmail(newEmail)) {
+            throw UserAlreadyExistsException.withEmail(newEmail);
+        }
+
+        if (userRepository.existsByUsername(newUsername)) {
+            throw UserAlreadyExistsException.withUsername(newUsername);
+        }
+
+        BinaryContent nullableProfile = optionalProfileCreateRequest
+            .map(profileRequest -> {
+
+                String fileName = profileRequest.fileName();
+                String contentType = profileRequest.contentType();
+                byte[] bytes = profileRequest.bytes();
+                BinaryContent binaryContent = new BinaryContent(fileName, (long) bytes.length,
+                    contentType);
+                binaryContentRepository.save(binaryContent);
+                binaryContentStorage.put(binaryContent.getId(), bytes);
+                return binaryContent;
+            })
+            .orElse(null);
+
+        String newPassword = Optional.ofNullable(userUpdateRequest.newPassword())
+            .map(passwordEncoder::encode)
+            .orElse(null);
+        user.update(newUsername, newEmail, newPassword, nullableProfile);
+
+        log.info("사용자 수정 완료: id={}", userId);
+        return userMapper.toDto(user);
+    }
+
+    @PreAuthorize("principal.userDto.id == #userId")
+    @Transactional
+    @Override
+    public void delete(UUID userId) {
+        log.debug("사용자 삭제 시작: id={}", userId);
+
+        if (!userRepository.existsById(userId)) {
+            throw UserNotFoundException.withId(userId);
+        }
+
+        userRepository.deleteById(userId);
+        log.info("사용자 삭제 완료: id={}", userId);
+    }
 }
