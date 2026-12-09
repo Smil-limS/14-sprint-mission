@@ -68,9 +68,8 @@ public class GlobalExceptionHandler {
         return switch (errorCode) {
             case USER_NOT_FOUND, CHANNEL_NOT_FOUND, MESSAGE_NOT_FOUND, BINARY_CONTENT_NOT_FOUND,
                  READ_STATUS_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case DUPLICATE_USER, DUPLICATE_READ_STATUS ->
-                HttpStatus.CONFLICT;
-            case INVALID_USER_CREDENTIALS -> HttpStatus.UNAUTHORIZED;
+            case DUPLICATE_USER, DUPLICATE_READ_STATUS -> HttpStatus.CONFLICT;
+            case INVALID_USER_CREDENTIALS, INVALID_TOKEN -> HttpStatus.UNAUTHORIZED;
             case PRIVATE_CHANNEL_UPDATE, INVALID_REQUEST -> HttpStatus.BAD_REQUEST;
             case INTERNAL_SERVER_ERROR -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
@@ -82,7 +81,7 @@ public class GlobalExceptionHandler {
         log.error("권한이 부족하여 접근이 거부되었습니다: {}", e.getMessage());
         ErrorResponse errorResponse = new ErrorResponse(e, HttpStatus.FORBIDDEN.value());
         return ResponseEntity
-          .status(HttpStatus.FORBIDDEN)
-          .body(errorResponse);
+            .status(HttpStatus.FORBIDDEN)
+            .body(errorResponse);
     }
 }

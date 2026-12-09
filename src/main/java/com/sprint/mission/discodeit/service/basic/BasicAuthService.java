@@ -1,19 +1,27 @@
 package com.sprint.mission.discodeit.service.basic;
 
+import com.nimbusds.jose.JOSEException;
 import com.sprint.mission.discodeit.dto.data.UserDto;
 import com.sprint.mission.discodeit.dto.request.RoleUpdateRequest;
 import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.entity.User;
+import com.sprint.mission.discodeit.exception.DiscodeitException;
+import com.sprint.mission.discodeit.exception.ErrorCode;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.UserRepository;
 import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
+import com.sprint.mission.discodeit.security.jwt.JwtInformation;
+import com.sprint.mission.discodeit.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +35,9 @@ public class BasicAuthService implements AuthService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final SessionRegistry sessionRegistry;
+    private final JwtTokenProvider jwtTokenProvider;
+    private final UserDetailsService userDetailsService;
+
 
     @Value("${discodeit.admin.username:admin}")
     private String username;
@@ -72,5 +83,43 @@ public class BasicAuthService implements AuthService {
 
         log.info("사용자 권한 변경 완료: userId={}, newRole={}", user.getId(), user.getRole());
         return userMapper.toDto(user);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public JwtInformation refreshToken(String refreshToken) {
+        if (refreshToken == null || !jwtTokenProvider.validateRefreshToken(refreshToken)) {
+            log.debug("유효하지 않은 리프레시 토큰입니다.");
+            throw new DiscodeitException(ErrorCode.INVALID_TOKEN);
+        }
+
+        String username = jwtTokenProvider.getUsernameFromToken(refreshToken);
+        UserDetails userDetails;
+
+        try {
+            userDetails = userDetailsService.loadUserByUsername(username);
+        } catch (UsernameNotFoundException e) {
+            throw new DiscodeitException(ErrorCode.INVALID_TOKEN);
+        }
+
+        if (!(userDetails instanceof DiscodeitUserDetails discodeitUserDetails)) {
+            throw new DiscodeitException(ErrorCode.INVALID_TOKEN);
+        }
+
+        try {
+            String newAccessToken = jwtTokenProvider.generateAccessToken(discodeitUserDetails);
+            String newRefreshToken = jwtTokenProvider.generateRefreshToken(discodeitUserDetails);
+
+            log.debug("토큰 재발급(Rotation) 완료: username={}", username);
+
+            return new JwtInformation(
+                discodeitUserDetails.getUserDto(),
+                newAccessToken,
+                newRefreshToken
+            );
+        } catch (JOSEException e) {
+            log.error("토큰 재발급 중 서명 오류 발생: username={}", username, e);
+            throw new DiscodeitException(ErrorCode.INTERNAL_SERVER_ERROR, e);
+        }
     }
 }

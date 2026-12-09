@@ -8,7 +8,8 @@ public enum ErrorCode {
     USER_NOT_FOUND("사용자를 찾을 수 없습니다."),
     DUPLICATE_USER("이미 존재하는 사용자입니다."),
     INVALID_USER_CREDENTIALS("잘못된 사용자 인증 정보입니다."),
-    
+    INVALID_TOKEN("유효하지 않은 토큰입니다."), // 리프레시 토큰이 없거나 만료·위조되었을 때 사용할 에러 코드
+
     // Channel 관련 에러 코드
     CHANNEL_NOT_FOUND("채널을 찾을 수 없습니다."),
     PRIVATE_CHANNEL_UPDATE("비공개 채널은 수정할 수 없습니다."),

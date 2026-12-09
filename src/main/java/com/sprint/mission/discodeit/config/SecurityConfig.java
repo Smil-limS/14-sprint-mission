@@ -65,6 +65,7 @@ public class SecurityConfig {
                 .permitAll() // 회원가입만 허용 (GET /api/users는 차단!)
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/refresh").permitAll()
                 .requestMatchers(
                     "/", "/index.html", "/favicon.ico", "/assets/**",
                     "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**",
@@ -88,12 +89,6 @@ public class SecurityConfig {
             )
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .rememberMe(rememberMe -> rememberMe
-                .key("discodeit-remember-me-key")
-                .tokenValiditySeconds(60 * 60 * 24 * 7)
-                .rememberMeParameter("remember-me")
-                .userDetailsService(userDetailsService)
-            )
             .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, userDetailsService),
                 UsernamePasswordAuthenticationFilter.class);
         return http.build();
