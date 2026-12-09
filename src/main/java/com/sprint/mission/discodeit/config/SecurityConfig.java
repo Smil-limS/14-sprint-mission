@@ -3,9 +3,8 @@ package com.sprint.mission.discodeit.config;
 import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.security.Http403ForbiddenAccessDeniedHandler;
 import com.sprint.mission.discodeit.security.LoginFailureHandler;
-import com.sprint.mission.discodeit.security.LoginSuccessHandler;
 import com.sprint.mission.discodeit.security.SpaCsrfTokenRequestHandler;
-import jakarta.servlet.http.HttpServletResponse;
+import com.sprint.mission.discodeit.security.jwt.JwtLoginSuccessHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,6 +17,7 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -35,9 +35,9 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final LoginSuccessHandler loginSuccessHandler;
     private final LoginFailureHandler loginFailureHandler;
     private final Http403ForbiddenAccessDeniedHandler accessDeniedHandler;
+    private final JwtLoginSuccessHandler jwtLoginSuccessHandler;
 
     @Bean
     static MethodSecurityExpressionHandler methodSecurityExpressionHandler(
@@ -48,8 +48,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, SessionRegistry sessionRegistry,
-        UserDetailsService userDetailsService)
+    public SecurityFilterChain filterChain(HttpSecurity http, UserDetailsService userDetailsService)
         throws Exception {
         http
             .csrf(csrf -> csrf
@@ -71,7 +70,7 @@ public class SecurityConfig {
             )
             .formLogin(login -> login
                 .loginProcessingUrl("/api/auth/login")
-                .successHandler(loginSuccessHandler)
+                .successHandler(jwtLoginSuccessHandler)
                 .failureHandler(loginFailureHandler)
             )
             .logout(logout -> logout
@@ -83,17 +82,8 @@ public class SecurityConfig {
                 .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
                 .accessDeniedHandler(accessDeniedHandler)
             )
-            .sessionManagement(management -> management
-                .sessionConcurrency(concurrency -> concurrency
-                    .maximumSessions(1)
-                    .maxSessionsPreventsLogin(false)
-                    .sessionRegistry(sessionRegistry)
-                    .expiredSessionStrategy(event -> {
-                        HttpServletResponse response = event.getResponse();
-                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                    })
-                )
-            )
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .rememberMe(rememberMe -> rememberMe
                 .key("discodeit-remember-me-key")
                 .tokenValiditySeconds(60 * 60 * 24 * 7)

@@ -10,6 +10,7 @@ import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
 import java.util.Date;
@@ -23,9 +24,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class JwtTokenProvider {
 
+    public static final String REFRESH_TOKEN_COOKIE_NAME = "REFRESH_TOKEN";
     private static final String TOKEN_TYPE_ACCESS = "access";
     private static final String TOKEN_TYPE_REFRESH = "refresh";
-
     private final long accessTokenExpirationMs;
     private final JWSSigner accessTokenSigner;
     private final JWSVerifier accessTokenVerifier;
@@ -112,5 +113,14 @@ public class JwtTokenProvider {
         } catch (ParseException e) {
             throw new IllegalArgumentException("Invalid JWT token", e);
         }
+    }
+
+    public Cookie generateRefreshTokenCookie(String refreshToken) {
+        Cookie refreshCookie = new Cookie(REFRESH_TOKEN_COOKIE_NAME, refreshToken);
+        refreshCookie.setHttpOnly(true);
+        refreshCookie.setSecure(false);
+        refreshCookie.setPath("/");
+        refreshCookie.setMaxAge((int) (refreshTokenExpirationMs / 1000));
+        return refreshCookie;
     }
 }
