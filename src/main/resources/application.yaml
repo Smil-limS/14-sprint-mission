@@ -61,7 +61,13 @@ discodeit:
       region: ${AWS_S3_REGION}
       bucket: ${AWS_S3_BUCKET}
       presigned-url-expiration: ${AWS_S3_PRESIGNED_URL_EXPIRATION:600} # (기본값: 10분)
-
+  jwt:
+    access-token:
+      secret: ${JWT_ACCESS_SECRET:discodeit-access-token-secret-key-at-least-32-bytes}
+      expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:1800000} # 30분
+    refresh-token:
+      secret: ${JWT_REFRESH_SECRET:discodeit-refresh-token-secret-key-at-least-32-bytes}
+      expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000} # 7일
 logging:
   level:
     root: info
