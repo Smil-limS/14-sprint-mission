@@ -123,4 +123,13 @@ public class JwtTokenProvider {
         refreshCookie.setMaxAge((int) (refreshTokenExpirationMs / 1000));
         return refreshCookie;
     }
+
+    public Cookie generateRefreshTokenExpirationCookie() {
+        Cookie refreshCookie = new Cookie(REFRESH_TOKEN_COOKIE_NAME, "");
+        refreshCookie.setHttpOnly(true);
+        refreshCookie.setSecure(false);
+        refreshCookie.setPath("/");
+        refreshCookie.setMaxAge(0);
+        return refreshCookie;
+    }
 }
