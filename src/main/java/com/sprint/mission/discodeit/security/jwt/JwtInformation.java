@@ -8,4 +8,7 @@ public record JwtInformation(
     String refreshToken
 ) {
 
+    public JwtInformation rotate(String newAccessToken, String newRefreshToken) {
+        return new JwtInformation(this.userDto, newAccessToken, newRefreshToken);
+    }
 }

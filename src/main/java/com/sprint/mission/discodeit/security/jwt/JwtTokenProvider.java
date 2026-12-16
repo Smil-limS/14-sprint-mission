@@ -132,4 +132,14 @@ public class JwtTokenProvider {
         refreshCookie.setMaxAge(0);
         return refreshCookie;
     }
+
+    public UUID getUserIdFromToken(String token) {
+        try {
+            String userId = SignedJWT.parse(token).getJWTClaimsSet().getStringClaim("userId");
+
+            return UUID.fromString(userId);
+        } catch (ParseException e) {
+            throw new IllegalArgumentException("Invalid JWT token", e);
+        }
+    }
 }

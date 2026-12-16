@@ -12,13 +12,12 @@ import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.UserRepository;
 import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
 import com.sprint.mission.discodeit.security.jwt.JwtInformation;
+import com.sprint.mission.discodeit.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.session.SessionInformation;
-import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -34,10 +33,9 @@ public class BasicAuthService implements AuthService {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
-    private final SessionRegistry sessionRegistry;
     private final JwtTokenProvider jwtTokenProvider;
     private final UserDetailsService userDetailsService;
-
+    private final JwtRegistry jwtRegistry;
 
     @Value("${discodeit.admin.username:admin}")
     private String username;
@@ -74,12 +72,7 @@ public class BasicAuthService implements AuthService {
             .orElseThrow(() -> UserNotFoundException.withId(request.userId()));
         // 2. 권한 변경 (트랜잭션이 끝날 때 JPA 변경 감지로 DB에 자동 UPDATE)
         user.updateRole(request.newRole());
-        sessionRegistry.getAllPrincipals().stream()
-            .filter(DiscodeitUserDetails.class::isInstance)
-            .map(DiscodeitUserDetails.class::cast)
-            .filter(userDetails -> userDetails.getUserDto().id().equals(user.getId()))
-            .flatMap(userDetails -> sessionRegistry.getAllSessions(userDetails, false).stream())
-            .forEach(SessionInformation::expireNow);
+        jwtRegistry.invalidateJwtInformationByUserId(user.getId());
 
         log.info("사용자 권한 변경 완료: userId={}, newRole={}", user.getId(), user.getRole());
         return userMapper.toDto(user);
@@ -88,7 +81,9 @@ public class BasicAuthService implements AuthService {
     @Transactional(readOnly = true)
     @Override
     public JwtInformation refreshToken(String refreshToken) {
-        if (refreshToken == null || !jwtTokenProvider.validateRefreshToken(refreshToken)) {
+        if (refreshToken == null
+            || !jwtTokenProvider.validateRefreshToken(refreshToken)
+            || !jwtRegistry.hasActiveJwtInformationByRefreshToken(refreshToken)) {
             log.debug("유효하지 않은 리프레시 토큰입니다.");
             throw new DiscodeitException(ErrorCode.INVALID_TOKEN);
         }
@@ -112,11 +107,15 @@ public class BasicAuthService implements AuthService {
 
             log.debug("토큰 재발급(Rotation) 완료: username={}", username);
 
-            return new JwtInformation(
+            JwtInformation newJwtInformation = new JwtInformation(
                 discodeitUserDetails.getUserDto(),
                 newAccessToken,
                 newRefreshToken
             );
+
+            jwtRegistry.rotateJwtInformation(refreshToken, newJwtInformation);
+
+            return newJwtInformation;
         } catch (JOSEException e) {
             log.error("토큰 재발급 중 서명 오류 발생: username={}", username, e);
             throw new DiscodeitException(ErrorCode.INTERNAL_SERVER_ERROR, e);

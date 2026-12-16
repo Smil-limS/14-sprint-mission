@@ -3,6 +3,8 @@ package com.sprint.mission.discodeit.security.jwt;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Arrays;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Component;
 public class JwtLogoutHandler implements LogoutHandler {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final JwtRegistry jwtRegistry;
 
     @Override
     public void logout(
@@ -24,9 +27,20 @@ public class JwtLogoutHandler implements LogoutHandler {
         @Nullable Authentication authentication
     ) {
         Cookie refreshTokenExpirationCookie = jwtTokenProvider.generateRefreshTokenExpirationCookie();
-
         response.addCookie(refreshTokenExpirationCookie);
 
-        log.debug("로그아웃 처리: REFRESH_TOKEN 쿠키 삭제 완료");
+        if (request.getCookies() != null) {
+            Arrays.stream(request.getCookies())
+                .filter(
+                    cookie -> cookie.getName().equals(JwtTokenProvider.REFRESH_TOKEN_COOKIE_NAME))
+                .findFirst().ifPresent(cookie -> {
+                    String refreshToken = cookie.getValue();
+                    if (jwtTokenProvider.validateRefreshToken(refreshToken)) {
+                        UUID userId = jwtTokenProvider.getUserIdFromToken(refreshToken);
+                        jwtRegistry.invalidateJwtInformationByUserId(userId);
+                    }
+                });
+            log.debug("로그아웃 처리: REFRESH_TOKEN 쿠키 삭제 완료");
+        }
     }
 }
